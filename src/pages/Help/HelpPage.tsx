@@ -15,8 +15,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Panel, SectionTitle } from "@/components/ui-kit";
-import { faq, faqCategories } from "@/demo/compatibility";
-
+import { ErrorState, LoadingState } from "@/components/QueryState";
+import { errorMessage } from "@/lib/format";
+import { useProfile } from "@/lib/profile";
+import { useFaq } from "@/lib/queries";
+import { contactService } from "@/services/contactService";
 
 const fieldClass =
   "w-full rounded-xl border border-input bg-surface-2/60 px-3 py-2.5 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-primary/60";
@@ -25,6 +28,9 @@ export function HelpPage() {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string>("Todas");
   const [contactOpen, setContactOpen] = useState(false);
+  const faqQuery = useFaq();
+  const faq = useMemo(() => faqQuery.data ?? [], [faqQuery.data]);
+  const faqCategories = useMemo(() => [...new Set(faq.map((item) => item.category))], [faq]);
 
   const list = useMemo(
     () =>
@@ -37,7 +43,7 @@ export function HelpPage() {
         const matchesCategory = category === "Todas" || item.category === category;
         return matchesQuery && matchesCategory;
       }),
-    [query, category],
+    [faq, query, category],
   );
 
   return (
@@ -79,7 +85,11 @@ export function HelpPage() {
 
       <section>
         <SectionTitle title="Perguntas frequentes" subtitle={`${list.length} resultado(s)`} />
-        {list.length === 0 ? (
+        {faqQuery.isLoading ? (
+          <LoadingState label="Carregando perguntas..." />
+        ) : faqQuery.error ? (
+          <ErrorState error={faqQuery.error} onRetry={() => void faqQuery.refetch()} />
+        ) : list.length === 0 ? (
           <Panel className="py-12 text-center">
             <LifeBuoy className="mx-auto size-6 text-muted-foreground" strokeWidth={1.75} />
             <p className="mt-3 text-sm font-medium">Nenhuma pergunta encontrada</p>
@@ -91,7 +101,7 @@ export function HelpPage() {
           <Panel className="px-5 py-2">
             <Accordion type="single" collapsible className="w-full">
               {list.map((item, index) => (
-                <AccordionItem key={item.question} value={`item-${index}`}>
+                <AccordionItem key={item.id} value={`item-${index}`}>
                   <AccordionTrigger className="text-left text-sm font-medium">
                     {item.question}
                   </AccordionTrigger>
@@ -141,19 +151,29 @@ function ContactForm({ onSent }: { onSent: () => void }) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const { profile } = useProfile();
 
-  const submit = () => {
+  const submit = async () => {
     if (subject.trim().length < 3 || message.trim().length < 10) {
       setError("Informe um assunto e uma mensagem com pelo menos 10 caracteres.");
       return;
     }
     setError(null);
     setSending(true);
-    setTimeout(() => {
-      setSending(false);
+    try {
+      await contactService.send({
+        nome: profile.name,
+        email: profile.email,
+        assunto: subject.trim(),
+        mensagem: message.trim(),
+      });
       toast.success("Mensagem enviada. Responderemos em breve.");
       onSent();
-    }, 700);
+    } catch (err) {
+      setError(errorMessage(err, "Não foi possível enviar a mensagem."));
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -174,7 +194,7 @@ function ContactForm({ onSent }: { onSent: () => void }) {
       <button
         type="button"
         disabled={sending}
-        onClick={submit}
+        onClick={() => void submit()}
         className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-light disabled:opacity-60"
       >
         {sending ? "Enviando..." : "Enviar mensagem"}

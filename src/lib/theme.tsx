@@ -7,8 +7,7 @@ const ThemeContext = createContext<{ theme: Theme; toggleTheme: () => void }>({
   toggleTheme: () => {},
 });
 
-export const themeInitScript =
-  `document.documentElement.classList.add("dark");document.documentElement.style.colorScheme="dark";`;
+export const themeInitScript = `document.documentElement.classList.add("dark");document.documentElement.style.colorScheme="dark";`;
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<Theme>("dark");

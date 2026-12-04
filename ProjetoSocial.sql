@@ -27,6 +27,17 @@
 -- Observação:
 -- Senhas NÃO devem ser armazenadas em texto puro. O backend usa
 -- bcrypt e grava somente o hash na coluna usuarios.senha.
+--
+-- Como usar (o script só cria o que ainda não existe; não apaga dados):
+--   1. Importe este arquivo com um usuário administrador do banco
+--      (ex.: root), usando o charset utf8mb4:
+--        mariadb -u root -p --default-character-set=utf8mb4
+--                -e "source ProjetoSocial.sql"
+--   2. Crie o usuário da aplicação e conceda acesso a ProjetoSocial.*
+--   3. Rode, na raiz do projeto: npm run db:migrate e npm run db:seed
+--
+-- O nome do banco (ProjetoSocial) precisa ser igual a DB_NAME em
+-- backend/.env.
 -- ============================================================
 
 CREATE DATABASE IF NOT EXISTS ProjetoSocial
@@ -47,15 +58,16 @@ CREATE TABLE IF NOT EXISTS usuarios (
     email VARCHAR(255) NOT NULL,
     senha VARCHAR(255) NOT NULL,
     role VARCHAR(20) NOT NULL DEFAULT 'aluno',
-    avatar_url VARCHAR(500) NULL,
+    -- 1000 = limite aceito pela validação de URLs da API (urlSchema).
+    avatar_url VARCHAR(1000) NULL,
     data_cadastro DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     ativo BOOLEAN NOT NULL DEFAULT TRUE,
     data_atualizacao DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
         ON UPDATE CURRENT_TIMESTAMP,
 
     PRIMARY KEY (id),
+    -- O índice único já atende às buscas por e-mail (login/cadastro).
     UNIQUE KEY uq_usuarios_email (email),
-    KEY idx_usuarios_email (email),
     KEY idx_usuarios_role (role),
 
     CONSTRAINT chk_usuarios_role
@@ -75,7 +87,7 @@ CREATE TABLE IF NOT EXISTS cursos (
     slug VARCHAR(180) NOT NULL,
     descricao TEXT NOT NULL,
     categoria VARCHAR(150) NOT NULL,
-    imagem_url VARCHAR(500) NULL,
+    imagem_url VARCHAR(1000) NULL,
     ativo BOOLEAN NOT NULL DEFAULT TRUE,
     data_criacao DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     data_atualizacao DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -323,7 +335,7 @@ CREATE TABLE IF NOT EXISTS eventos (
     data_evento DATETIME NOT NULL,
     horario VARCHAR(20) NULL,
     local VARCHAR(255) NULL,
-    imagem_url VARCHAR(500) NULL,
+    imagem_url VARCHAR(1000) NULL,
     ativo BOOLEAN NOT NULL DEFAULT TRUE,
     data_criacao DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
@@ -418,18 +430,23 @@ CREATE TABLE IF NOT EXISTS contatos (
 
 
 -- ============================================================
--- DADOS INICIAIS OPCIONAIS
+-- DADOS INICIAIS
 --
--- Não é criado um usuário administrador aqui porque o backend
--- utiliza bcrypt para as senhas. É mais seguro cadastrar o
--- primeiro usuário pela API e depois promover o usuário:
+-- Este arquivo não insere dados. Os dados de demonstração (5 cursos,
+-- módulos, aulas, eventos, FAQ, atividades e as contas de
+-- administrador e aluno) são criados por:
+--
+--   npm run db:seed
+--
+-- O seed gera o hash bcrypt das senhas definidas em
+-- SEED_ADMIN_PASSWORD e SEED_ALUNO_PASSWORD (backend/.env), por isso
+-- nenhuma senha fica gravada neste arquivo.
+--
+-- Para promover um usuário já cadastrado a administrador:
 --
 -- UPDATE usuarios
 -- SET role = 'admin'
 -- WHERE email = 'seu-email@exemplo.com';
---
--- FAQ e cursos também não recebem dados fictícios automaticamente.
--- O conteúdo pode ser cadastrado pelo painel/API.
 -- ============================================================
 
 

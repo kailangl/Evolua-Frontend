@@ -70,7 +70,6 @@ function LayoutShell({ children }: { children: ReactNode }) {
   );
 }
 
-
 export function AppLayout({ children }: { children: ReactNode }) {
   return (
     <SidebarStateProvider>

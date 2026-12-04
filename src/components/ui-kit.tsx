@@ -73,7 +73,13 @@ export function IconBadge({
   );
 }
 
-export function ProgressBar({ value, tone = "primary" }: { value: number; tone?: "primary" | "purple" }) {
+export function ProgressBar({
+  value,
+  tone = "primary",
+}: {
+  value: number;
+  tone?: "primary" | "purple";
+}) {
   return (
     <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-2 dark:bg-white/8">
       <div
@@ -105,10 +111,7 @@ export function ProgressRing({
 
   return (
     <div className="relative grid place-items-center" style={{ width: size, height: size }}>
-      <div
-        className="absolute inset-6 rounded-full bg-primary/18 blur-2xl"
-        aria-hidden="true"
-      />
+      <div className="absolute inset-6 rounded-full bg-primary/18 blur-2xl" aria-hidden="true" />
       <svg width={size} height={size} className="-rotate-90">
         <circle
           cx={size / 2}

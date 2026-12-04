@@ -5,6 +5,7 @@ import { UserMenu } from "./UserMenu";
 import { useTheme } from "@/lib/theme";
 import { useNotifications } from "@/lib/notifications";
 import { useSidebarState } from "@/hooks/useSidebarState";
+import { formatRelative } from "@/lib/format";
 
 export function Topbar() {
   const { theme, toggleTheme } = useTheme();
@@ -63,7 +64,7 @@ export function Topbar() {
                 <p className="min-w-0 truncate text-sm font-semibold">Notificações</p>
                 <button
                   type="button"
-                  onClick={markAllAsRead}
+                  onClick={() => void markAllAsRead().catch(() => undefined)}
                   className="shrink-0 text-xs font-medium text-primary-light hover:underline"
                 >
                   Marcar todas
@@ -88,12 +89,14 @@ export function Topbar() {
                         }`}
                       />
                       <span className="min-w-0">
-                        <span className="block truncate text-sm font-medium">{notification.title}</span>
+                        <span className="block truncate text-sm font-medium">
+                          {notification.title}
+                        </span>
                         <span className="mt-0.5 block text-xs text-muted-foreground">
                           {notification.description}
                         </span>
                         <span className="mt-1 block text-[11px] text-muted-foreground">
-                          {notification.time}
+                          {formatRelative(notification.createdAt)}
                         </span>
                       </span>
                     </button>

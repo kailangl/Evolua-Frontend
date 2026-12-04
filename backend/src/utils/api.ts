@@ -6,5 +6,12 @@ export function fail(res: Response, message: string, status = 400) {
   return res.status(status).json({ success: false, message });
 }
 export function sanitizeUser(row: any) {
-  return { id: Number(row.id), name: row.nome, email: row.email, role: row.role, avatarUrl: row.avatar_url ?? null };
+  return {
+    id: Number(row.id),
+    name: row.nome,
+    email: row.email,
+    role: row.role,
+    avatarUrl: row.avatar_url ?? null,
+    ...(row.data_cadastro ? { joinedAt: new Date(row.data_cadastro).toISOString() } : {}),
+  };
 }

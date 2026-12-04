@@ -1,10 +1,95 @@
-import { api } from "./api"; import type { Course, Lesson, Module } from "@/types";
-const mapLesson=(x:any):Lesson=>({id:Number(x.id),courseId:Number(x.course_id??x.courseId),moduleId:Number(x.modulo_id??x.moduleId),title:x.titulo??x.title,description:x.descricao??x.description,content:x.conteudo??x.content,videoUrl:x.video_url??x.videoUrl??null,thumbnailUrl:x.thumbnail_url??x.thumbnailUrl??null,duration:Number(x.duracao??x.duration??0),order:Number(x.ordem??x.order??1),status:"em-andamento"});
-const mapCourse=(x:any):Course=>{const modules:Module[]=(x.modulos??x.modules??[]).map((m:any):Module=>({id:Number(m.id),courseId:Number(m.curso_id??m.courseId??x.id),title:m.titulo??m.title,order:Number(m.ordem??m.order??1),lessons:(m.aulas??m.lessons??[]).map(mapLesson)}));const lessons=modules.flatMap((m:Module)=>m.lessons);const completed=lessons.filter(l=>l.status==="concluida").length;return {id:Number(x.id),slug:x.slug,title:x.titulo??x.title,description:x.descricao??x.description,category:x.categoria??x.category,status:completed===lessons.length&&lessons.length?"Concluído":completed?"Em andamento":"Disponível",progress:lessons.length?Math.round(completed/lessons.length*100):0,totalLessons:lessons.length,completedLessons:completed,hours:x.horas??"",iconName:x.iconName??"BookOpen",modules};};
-export const courseService={
- list:async()=> (await api.get<any[]>("/cursos")).map(mapCourse),
- getById:async(id:string|number)=>mapCourse(await api.get<any>(`/cursos/${id}`)),
- listLessons:async(id:string|number)=> (await api.get<any[]>(`/cursos/${id}/aulas`)).map(mapLesson),
- create:(input:any)=>api.post("/cursos",input),update:(id:string|number,input:any)=>api.put(`/cursos/${id}`,input),remove:(id:string|number)=>api.delete(`/cursos/${id}`)
+import { api } from "./api";
+import { formatMinutes, toBool, toNumber } from "@/lib/format";
+import type { Course, CourseStatus, Lesson, LessonStatus, Module } from "@/types";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+const lessonStatus = (x: any): LessonStatus => {
+  if (toBool(x.concluida)) return "concluida";
+  if (toNumber(x.percentual) > 0) return "em-andamento";
+  return "disponivel";
 };
-export {mapCourse,mapLesson};
+
+export const mapLesson = (x: any, courseId = 0): Lesson => ({
+  id: toNumber(x.id),
+  courseId: toNumber(x.curso_id ?? x.courseId ?? courseId),
+  moduleId: toNumber(x.modulo_id ?? x.moduleId),
+  title: x.titulo ?? x.title ?? "",
+  description: x.descricao ?? x.description ?? "",
+  content: x.conteudo ?? x.content ?? "",
+  videoUrl: x.video_url ?? x.videoUrl ?? null,
+  thumbnailUrl: x.thumbnail_url ?? x.thumbnailUrl ?? null,
+  duration: toNumber(x.duracao ?? x.duration),
+  order: toNumber(x.ordem ?? x.order, 1),
+  status: lessonStatus(x),
+});
+
+const statusFor = (total: number, done: number, started: number): CourseStatus => {
+  if (total > 0 && done >= total) return "Concluído";
+  if (done > 0 || started > 0) return "Em andamento";
+  return "Disponível";
+};
+
+export const mapCourse = (x: any): Course => {
+  const courseId = toNumber(x.id);
+  const modules: Module[] | undefined = Array.isArray(x.modulos)
+    ? x.modulos.map((m: any): Module => ({
+        id: toNumber(m.id),
+        courseId,
+        title: m.titulo ?? "",
+        order: toNumber(m.ordem, 1),
+        lessons: (m.aulas ?? []).map((a: any) => mapLesson(a, courseId)),
+      }))
+    : undefined;
+
+  const lessons = modules?.flatMap((m) => m.lessons);
+  const total = lessons ? lessons.length : toNumber(x.total_aulas);
+  const done = lessons
+    ? lessons.filter((l) => l.status === "concluida").length
+    : toNumber(x.aulas_concluidas);
+  const started = lessons
+    ? lessons.filter((l) => l.status === "em-andamento").length
+    : toNumber(x.aulas_iniciadas);
+  const minutes = lessons ? lessons.reduce((s, l) => s + l.duration, 0) : toNumber(x.total_minutos);
+
+  return {
+    id: courseId,
+    slug: x.slug,
+    title: x.titulo ?? "",
+    description: x.descricao ?? "",
+    category: x.categoria ?? "",
+    imageUrl: x.imagem_url ?? null,
+    status: statusFor(total, done, started),
+    progress: total ? Math.round((done / total) * 100) : 0,
+    totalLessons: total,
+    completedLessons: done,
+    totalMinutes: minutes,
+    hours: formatMinutes(minutes),
+    ...(modules ? { modules } : {}),
+  };
+};
+
+export const courseService = {
+  list: async () => (await api.get<any[]>("/cursos")).map(mapCourse),
+  getById: async (idOrSlug: string | number) =>
+    mapCourse(await api.get<any>(`/cursos/${encodeURIComponent(String(idOrSlug))}`)),
+  create: (input: {
+    titulo: string;
+    descricao: string;
+    categoria: string;
+    imagemUrl?: string | null;
+  }) => api.post<{ id: number; slug: string }>("/cursos", input),
+  update: (
+    id: number,
+    input: Partial<{
+      titulo: string;
+      descricao: string;
+      categoria: string;
+      imagemUrl: string | null;
+    }>,
+  ) => api.put("/cursos/" + id, input),
+  remove: (id: number) => api.delete(`/cursos/${id}`),
+  createModule: (courseId: number, input: { titulo: string; descricao?: string; ordem?: number }) =>
+    api.post<{ id: number }>(`/cursos/${courseId}/modulos`, input),
+  removeModule: (id: number) => api.delete(`/modulos/${id}`),
+};

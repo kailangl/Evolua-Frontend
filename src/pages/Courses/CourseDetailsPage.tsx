@@ -1,51 +1,55 @@
 import { Link } from "@tanstack/react-router";
-import {
-  ArrowLeft,
-  CheckCircle2,
-  Clock,
-  Lock,
-  PlayCircle,
-  Circle,
-  BookOpen,
-} from "lucide-react";
+import { ArrowLeft, BookOpen, CheckCircle2, Circle, Clock, PlayCircle } from "lucide-react";
+import { ErrorState, LoadingState } from "@/components/QueryState";
 import { IconBadge, Panel, ProgressBar, ProgressRing } from "@/components/ui-kit";
-import { courseLessons, findCourse } from "@/demo/courses";
-import { resolveIcon } from "@/utils/icons";
+import { ApiError } from "@/services/api";
+import { categoryIcon, formatMinutes } from "@/lib/format";
+import { useCourse } from "@/lib/queries";
 import type { Lesson, LessonStatus } from "@/types";
 
 const statusMeta: Record<LessonStatus, { label: string; className: string }> = {
   concluida: { label: "Concluída", className: "bg-success/12 text-success" },
   "em-andamento": { label: "Em andamento", className: "bg-primary/12 text-primary-light" },
-  bloqueada: { label: "Bloqueada", className: "bg-muted text-muted-foreground" },
+  disponivel: { label: "Disponível", className: "bg-muted text-muted-foreground" },
 };
 
 function StatusIcon({ status }: { status: LessonStatus }) {
   if (status === "concluida") return <CheckCircle2 className="size-[18px] text-success" />;
   if (status === "em-andamento") return <Circle className="size-[18px] text-primary-light" />;
-  return <Lock className="size-[18px] text-muted-foreground" />;
+  return <PlayCircle className="size-[18px] text-muted-foreground" />;
+}
+
+function NotFound() {
+  return (
+    <Panel className="py-12 text-center">
+      <p className="text-sm font-medium">Curso não encontrado</p>
+      <Link to="/cursos" className="mt-3 inline-block text-sm text-primary-light hover:underline">
+        Voltar para Meus Cursos
+      </Link>
+    </Panel>
+  );
 }
 
 export function CourseDetailsPage({ courseSlug }: { courseSlug: string }) {
-  const course = findCourse(courseSlug);
+  const courseQuery = useCourse(courseSlug);
 
-  if (!course) {
-    return (
-      <Panel className="py-12 text-center">
-        <p className="text-sm font-medium">Curso não encontrado</p>
-        <Link to="/cursos" className="mt-3 inline-block text-sm text-primary-light hover:underline">
-          Voltar para Meus Cursos
-        </Link>
-      </Panel>
-    );
+  if (courseQuery.isLoading) return <LoadingState label="Carregando curso..." />;
+  if (courseQuery.error instanceof ApiError && courseQuery.error.status === 404)
+    return <NotFound />;
+  if (courseQuery.error) {
+    return <ErrorState error={courseQuery.error} onRetry={() => void courseQuery.refetch()} />;
   }
 
-  const lessons = courseLessons(course);
+  const course = courseQuery.data;
+  if (!course) return <NotFound />;
+
+  const lessons = (course.modules ?? []).flatMap((m) => m.lessons);
   const nextLesson: Lesson | undefined =
     lessons.find((lesson) => lesson.status === "em-andamento") ??
     lessons.find((lesson) => lesson.status !== "concluida") ??
     lessons[0];
-  const Icon = resolveIcon(course.iconName);
-  const totalMinutes = lessons.reduce((sum, lesson) => sum + lesson.duration, 0);
+  const Icon = categoryIcon(course.category);
+  const allDone = lessons.length > 0 && lessons.every((l) => l.status === "concluida");
 
   return (
     <div className="space-y-8">
@@ -68,12 +72,11 @@ export function CourseDetailsPage({ courseSlug }: { courseSlug: string }) {
 
           <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
             <span className="rounded-full border border-border px-3 py-1">{course.category}</span>
-            <span className="rounded-full border border-border px-3 py-1">{course.hours}</span>
             <span className="rounded-full border border-border px-3 py-1">
               {course.modules?.length ?? 0} módulos
             </span>
             <span className="rounded-full border border-border px-3 py-1">
-              {course.totalLessons} aulas • {totalMinutes} min
+              {course.totalLessons} aulas • {formatMinutes(course.totalMinutes)}
             </span>
           </div>
 
@@ -94,7 +97,7 @@ export function CourseDetailsPage({ courseSlug }: { courseSlug: string }) {
               className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-light"
             >
               <PlayCircle className="size-4" strokeWidth={2} />
-              Continuar aula
+              {allDone ? "Rever aulas" : course.progress > 0 ? "Continuar aula" : "Começar curso"}
             </Link>
           ) : null}
         </div>
@@ -106,61 +109,48 @@ export function CourseDetailsPage({ courseSlug }: { courseSlug: string }) {
 
       <section className="space-y-4">
         <h2 className="text-lg font-semibold">Conteúdo do curso</h2>
-        {(course.modules ?? []).map((moduleItem) => (
+        {(course.modules ?? []).length === 0 ? (
+          <Panel className="py-10 text-center text-sm text-muted-foreground">
+            Este curso ainda não possui aulas cadastradas.
+          </Panel>
+        ) : null}
+        {(course.modules ?? []).map((moduleItem, index) => (
           <Panel key={moduleItem.id} className="p-0">
             <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 border-b border-border px-5 py-4">
               <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/12 text-xs font-bold text-primary-light">
-                {moduleItem.order}
+                {index + 1}
               </span>
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold">
-                  Módulo {moduleItem.order}: {moduleItem.title}
+                  Módulo {index + 1}: {moduleItem.title}
                 </p>
-                <p className="text-xs text-muted-foreground">
-                  {moduleItem.lessons.length} aula(s)
-                </p>
+                <p className="text-xs text-muted-foreground">{moduleItem.lessons.length} aula(s)</p>
               </div>
               <BookOpen className="size-4 shrink-0 text-muted-foreground" />
             </div>
             <ul className="divide-y divide-border">
               {moduleItem.lessons.map((lesson) => {
                 const meta = statusMeta[lesson.status];
-                const locked = lesson.status === "bloqueada";
-                const inner = (
-                  <>
-                    <StatusIcon status={lesson.status} />
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-medium">{lesson.title}</span>
-                      <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <Clock className="size-3.5" /> {lesson.duration} min
-                      </span>
-                    </span>
-                    <span
-                      className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-medium ${meta.className}`}
-                    >
-                      {meta.label}
-                    </span>
-                  </>
-                );
-
                 return (
                   <li key={lesson.id}>
-                    {locked ? (
-                      <div
-                        aria-disabled="true"
-                        className="grid cursor-not-allowed grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-5 py-3.5 opacity-70"
+                    <Link
+                      to="/cursos/$courseSlug/aula/$lessonId"
+                      params={{ courseSlug: course.slug, lessonId: String(lesson.id) }}
+                      className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-5 py-3.5 transition-colors hover:bg-muted"
+                    >
+                      <StatusIcon status={lesson.status} />
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-medium">{lesson.title}</span>
+                        <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                          <Clock className="size-3.5" /> {lesson.duration} min
+                        </span>
+                      </span>
+                      <span
+                        className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-medium ${meta.className}`}
                       >
-                        {inner}
-                      </div>
-                    ) : (
-                      <Link
-                        to="/cursos/$courseSlug/aula/$lessonId"
-                        params={{ courseSlug: course.slug, lessonId: String(lesson.id) }}
-                        className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-5 py-3.5 transition-colors hover:bg-muted"
-                      >
-                        {inner}
-                      </Link>
-                    )}
+                        {meta.label}
+                      </span>
+                    </Link>
                   </li>
                 );
               })}

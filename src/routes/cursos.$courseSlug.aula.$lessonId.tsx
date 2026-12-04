@@ -3,7 +3,9 @@ import { authSession } from "@/lib/auth";
 import { LessonPage } from "@/pages/Lesson/LessonPage";
 
 export const Route = createFileRoute("/cursos/$courseSlug/aula/$lessonId")({
-  beforeLoad: () => { if (!authSession.isAuthenticated()) throw redirect({ to: "/login" }); },
+  beforeLoad: () => {
+    if (!authSession.isAuthenticated()) throw redirect({ to: "/login" });
+  },
   head: () => ({
     meta: [
       { title: "Aula — Projeto Social" },

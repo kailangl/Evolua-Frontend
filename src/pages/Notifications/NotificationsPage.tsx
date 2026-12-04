@@ -1,9 +1,19 @@
 import { useMemo, useState } from "react";
-import { Award, Bell, BookOpen, Calendar, Check, CheckCheck, ClipboardCheck, Trash2 } from "lucide-react";
+import {
+  Award,
+  Bell,
+  BookOpen,
+  Calendar,
+  Check,
+  CheckCheck,
+  ClipboardCheck,
+  Trash2,
+} from "lucide-react";
 import { toast } from "sonner";
 import { IconBadge, Panel, SectionTitle } from "@/components/ui-kit";
+import { ErrorState, LoadingState } from "@/components/QueryState";
+import { errorMessage, formatRelative } from "@/lib/format";
 import { useNotifications, type NotificationKind } from "@/lib/notifications";
-
 
 export const kindIcon: Record<NotificationKind, typeof Bell> = {
   Cursos: BookOpen,
@@ -16,7 +26,8 @@ export const kindIcon: Record<NotificationKind, typeof Bell> = {
 const filters = ["Todas", "Não lidas", "Cursos", "Atividades", "Eventos", "Certificados"] as const;
 
 export function NotificationsPage() {
-  const { notifications, unreadCount, markAsRead, markAllAsRead, remove } = useNotifications();
+  const { notifications, unreadCount, loading, error, markAsRead, markAllAsRead, remove } =
+    useNotifications();
   const [filter, setFilter] = useState<(typeof filters)[number]>("Todas");
 
   const list = useMemo(() => {
@@ -36,9 +47,14 @@ export function NotificationsPage() {
         </div>
         <button
           type="button"
-          onClick={() => {
-            markAllAsRead();
-            toast.success("Todas as notificações foram marcadas como lidas.");
+          disabled={unreadCount === 0}
+          onClick={async () => {
+            try {
+              await markAllAsRead();
+              toast.success("Todas as notificações foram marcadas como lidas.");
+            } catch (err) {
+              toast.error(errorMessage(err));
+            }
           }}
           className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-border px-4 py-2.5 text-xs font-semibold transition-colors hover:border-primary/50 hover:text-primary-light"
         >
@@ -69,7 +85,11 @@ export function NotificationsPage() {
           ))}
         </div>
 
-        {list.length === 0 ? (
+        {loading ? (
+          <LoadingState label="Carregando notificações..." />
+        ) : error ? (
+          <ErrorState error={error} />
+        ) : list.length === 0 ? (
           <Panel className="py-12 text-center">
             <Bell className="mx-auto size-6 text-muted-foreground" strokeWidth={1.75} />
             <p className="mt-3 text-sm font-medium">Nenhuma notificação por aqui</p>
@@ -92,12 +112,15 @@ export function NotificationsPage() {
                   <div className="flex min-w-0 items-center gap-2">
                     <p className="truncate text-sm font-medium">{notification.title}</p>
                     {!notification.read ? (
-                      <span className="size-2 shrink-0 rounded-full bg-primary-light" aria-label="Não lida" />
+                      <span
+                        className="size-2 shrink-0 rounded-full bg-primary-light"
+                        aria-label="Não lida"
+                      />
                     ) : null}
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">{notification.description}</p>
                   <p className="mt-1.5 text-[11px] text-muted-foreground">
-                    {notification.time} • {notification.kind}
+                    {formatRelative(notification.createdAt)} • {notification.kind}
                   </p>
                 </div>
                 <div className="col-span-2 flex gap-2 sm:col-span-1">
@@ -113,9 +136,13 @@ export function NotificationsPage() {
                   ) : null}
                   <button
                     type="button"
-                    onClick={() => {
-                      remove(notification.id);
-                      toast.success("Notificação excluída.");
+                    onClick={async () => {
+                      try {
+                        await remove(notification.id);
+                        toast.success("Notificação excluída.");
+                      } catch (err) {
+                        toast.error(errorMessage(err));
+                      }
                     }}
                     aria-label="Excluir notificação"
                     className="grid size-9 place-items-center rounded-xl border border-border text-muted-foreground transition-colors hover:border-destructive/50 hover:text-destructive"

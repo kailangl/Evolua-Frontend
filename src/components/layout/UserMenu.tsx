@@ -5,12 +5,14 @@ import { toast } from "sonner";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useProfile } from "@/lib/profile";
 import { useAuth } from "@/lib/auth";
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 
 /** Dropdown do avatar/nome no header: Meu perfil, Configurações, Sair. */
 export function UserMenu() {
   const { profile, initials } = useProfile();
-  const { logout } = useAuth();
+  const { logout, user } = useAuth();
+  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
 
@@ -39,8 +41,12 @@ export function UserMenu() {
             <span className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full bg-success ring-2 ring-surface" />
           </span>
           <span className="hidden text-left leading-tight sm:block">
-            <span className="block max-w-[150px] truncate text-sm font-semibold">{profile.name}</span>
-            <span className="block text-[11px] text-muted-foreground">Aluno • Online</span>
+            <span className="block max-w-[150px] truncate text-sm font-semibold">
+              {profile.name}
+            </span>
+            <span className="block text-[11px] text-muted-foreground">
+              {user?.role === "admin" ? "Administrador" : "Aluno"}
+            </span>
           </span>
           <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
         </button>
@@ -77,6 +83,7 @@ export function UserMenu() {
 
               try {
                 await logout();
+                queryClient.clear();
 
                 toast.success("Sessão encerrada.");
 

@@ -1,8 +1,10 @@
-export const API_URL =
-  import.meta.env["VITE_API_URL"] ?? "http://localhost:3333/api";
+export const API_URL = import.meta.env["VITE_API_URL"] ?? "http://localhost:3333/api";
 
 export class ApiError extends Error {
-  constructor(message: string, public status: number) {
+  constructor(
+    message: string,
+    public status: number,
+  ) {
     super(message);
     this.name = "ApiError";
   }
@@ -35,27 +37,40 @@ export const authToken = {
   },
 };
 
+export const UNAUTHORIZED_EVENT = "evolua:unauthorized";
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const currentToken = authToken.get();
 
-  const response = await fetch(`${API_URL}${path}`, {
-    ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...(currentToken
-        ? { Authorization: `Bearer ${currentToken}` }
-        : {}),
-      ...(init?.headers ?? {}),
-    },
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}${path}`, {
+      ...init,
+      headers: {
+        "Content-Type": "application/json",
+        ...(currentToken ? { Authorization: `Bearer ${currentToken}` } : {}),
+        ...(init?.headers ?? {}),
+      },
+    });
+  } catch {
+    throw new ApiError(
+      "Não foi possível conectar ao servidor. Verifique se a API está em execução.",
+      0,
+    );
+  }
 
   const payload = await response.json().catch(() => null);
 
+  // Token expirado/inválido: encerra a sessão local e avisa a aplicação.
+  if (response.status === 401 && currentToken) {
+    authToken.clear();
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+    }
+  }
+
   if (!response.ok) {
-    throw new ApiError(
-      payload?.message ?? `Falha na requisição ${path}`,
-      response.status,
-    );
+    throw new ApiError(payload?.message ?? `Falha na requisição ${path}`, response.status);
   }
 
   return (payload?.data ?? payload) as T;

@@ -43,11 +43,7 @@ export const authService = {
   changePassword: (senhaAtual: string, novaSenha: string) =>
     api.put("/auth/password", { senhaAtual, novaSenha }),
 
-  updateUser: (input: {
-    name?: string;
-    email?: string;
-    avatarUrl?: string | null;
-  }) =>
+  updateUser: (input: { name?: string; email?: string; avatarUrl?: string | null }) =>
     api.put<User>("/users/me", {
       ...(input.name !== undefined ? { nome: input.name } : {}),
       ...(input.email !== undefined ? { email: input.email } : {}),

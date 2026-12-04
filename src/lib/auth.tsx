@@ -9,7 +9,7 @@ import {
 } from "react";
 import type { User } from "@/types";
 import { authService } from "@/services/authService";
-import { authToken } from "@/services/api";
+import { ApiError, UNAUTHORIZED_EVENT, authToken } from "@/services/api";
 
 export type AuthUser = User;
 
@@ -76,10 +76,15 @@ export const authSession = {
       const user = await authService.me();
       setCurrentUser(user);
       return user;
-    } catch {
-      authToken.clear();
-      setCurrentUser(null);
-      return null;
+    } catch (error) {
+      // Só encerra a sessão se o servidor recusar o token; se a API estiver
+      // fora do ar, mantém o usuário em cache para não deslogar à toa.
+      if (error instanceof ApiError && error.status === 401) {
+        authToken.clear();
+        setCurrentUser(null);
+        return null;
+      }
+      return currentUser;
     }
   },
 
@@ -87,7 +92,7 @@ export const authSession = {
     try {
       await authService.logout();
     } finally {
-      authToken.clear();  
+      authToken.clear();
       setCurrentUser(null);
     }
   },
@@ -129,11 +134,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(authSession.getUser());
     });
 
+    const onUnauthorized = () => setCurrentUser(null);
+    window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
+
     if (authToken.get()) {
       void authSession.restore();
     }
 
-    return unsubscribe;
+    return () => {
+      unsubscribe();
+      window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
+    };
   }, []);
 
   const login = useCallback(async (email: string, password: string) => {

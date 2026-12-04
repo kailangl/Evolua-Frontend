@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import {
   Outlet,
   Link,
@@ -24,16 +24,16 @@ function NotFoundComponent() {
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">Page not found</h2>
+        <h2 className="mt-4 text-xl font-semibold text-foreground">Página não encontrada</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          The page you're looking for doesn't exist or has been moved.
+          A página que você procura não existe ou foi movida.
         </p>
         <div className="mt-6">
           <Link
             to="/"
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            Go home
+            Ir para o início
           </Link>
         </div>
       </div>
@@ -41,57 +41,51 @@ function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({
-    error,
-    reset,
-}: {
-    error: unknown;
-    reset: () => void;
-}) {
-    console.error("ERRO REAL DO TANSTACK ROUTER:", error);
+function ErrorComponent({ error, reset }: { error: unknown; reset: () => void }) {
+  console.error("Erro ao carregar a página:", error);
 
-    const router = useRouter();
+  const router = useRouter();
 
-    return (
-        <div className="flex min-h-screen items-center justify-center bg-background px-4">
-            <div className="w-full max-w-2xl">
-                <div className="rounded-2xl border border-destructive/30 bg-background p-6 shadow-xl">
-                    <h1 className="text-xl font-bold text-destructive">
-                        Erro no carregamento da página
-                    </h1>
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-background px-4">
+      <div className="w-full max-w-2xl">
+        <div className="rounded-2xl border border-destructive/30 bg-background p-6 shadow-xl">
+          <h1 className="text-xl font-bold text-destructive">Erro no carregamento da página</h1>
 
-                    <p className="mt-2 text-sm text-muted-foreground">
-                        O TanStack Router capturou o seguinte erro:
-                    </p>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Ocorreu um erro inesperado. Tente novamente.
+          </p>
 
-                    <pre className="mt-4 max-h-80 overflow-auto rounded-xl bg-black p-4 text-left text-sm text-red-400">
-                        {error instanceof Error
-                            ? `${error.name}: ${error.message}\n\n${error.stack ?? ""}`
-                            : String(error)}
-                    </pre>
+          {import.meta.env.DEV ? (
+            <pre className="mt-4 max-h-80 overflow-auto rounded-xl bg-black p-4 text-left text-sm text-red-400">
+              {error instanceof Error
+                ? `${error.name}: ${error.message}\n\n${error.stack ?? ""}`
+                : String(error)}
+            </pre>
+          ) : null}
 
-                    <div className="mt-6 flex gap-2">
-                        <button
-                            onClick={() => {
-                                router.invalidate();
-                                reset();
-                            }}
-                            className="rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
-                        >
-                            Tentar novamente
-                        </button>
+          <div className="mt-6 flex gap-2">
+            <button
+              onClick={() => {
+                router.invalidate();
+                reset();
+              }}
+              className="rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
+            >
+              Tentar novamente
+            </button>
 
-                        <a
-                            href="/"
-                            className="rounded-xl border border-input bg-background px-4 py-2 text-sm font-medium text-foreground"
-                        >
-                            Ir para o início
-                        </a>
-                    </div>
-                </div>
-            </div>
+            <a
+              href="/"
+              className="rounded-xl border border-input bg-background px-4 py-2 text-sm font-medium text-foreground"
+            >
+              Ir para o início
+            </a>
+          </div>
         </div>
-    );
+      </div>
+    </div>
+  );
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
@@ -99,7 +93,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Projeto Social — Área do Aluno" },
+      { title: "Evolua — Área do Aluno" },
       {
         name: "description",
         content:
@@ -169,10 +163,14 @@ function RootContent() {
   const location = useLocation();
   const navigate = useNavigate();
   const { authenticated } = useAuth();
+  const queryClient = useQueryClient();
 
-  const publicRoute =
-    location.pathname === "/login" ||
-    location.pathname === "/cadastro";
+  // Ao sair (ou sessão expirada) descarta os dados do usuário anterior.
+  useEffect(() => {
+    if (!authenticated) queryClient.clear();
+  }, [authenticated, queryClient]);
+
+  const publicRoute = location.pathname === "/login" || location.pathname === "/cadastro";
 
   useEffect(() => {
     if (!authenticated && !publicRoute) {
@@ -199,5 +197,4 @@ function RootContent() {
       <Outlet />
     </AppLayout>
   );
-} 
-
+}

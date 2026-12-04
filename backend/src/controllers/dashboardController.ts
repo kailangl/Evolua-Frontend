@@ -4,32 +4,22 @@ import { sql } from "drizzle-orm";
 import { db } from "../config/database.js";
 import { ok } from "../utils/api.js";
 
-export async function dashboard(
-    req: Request,
-    res: Response,
-) {
-    const uid = Number(req.user!.sub);
+export async function dashboard(req: Request, res: Response) {
+  const uid = Number(req.user!.sub);
 
-    const [
-        [users],
-        [progress],
-        [courses],
-        [activities],
-        [events],
-        [certificates],
-        [notifications],
-    ] = await Promise.all([
-        db.execute(
-            sql`
+  const [[users], [progress], [courses], [activities], [events], [certificates], [notifications]] =
+    await Promise.all([
+      db.execute(
+        sql`
                 SELECT nome
                 FROM usuarios
                 WHERE id = ${uid}
                 LIMIT 1
             `,
-        ),
+      ),
 
-        db.execute(
-            sql`
+      db.execute(
+        sql`
                 SELECT
                     ROUND(
                         COALESCE(AVG(percentual), 0),
@@ -41,10 +31,10 @@ export async function dashboard(
                 FROM progresso_aulas
                 WHERE usuario_id = ${uid}
             `,
-        ),
+      ),
 
-        db.execute(
-            sql`
+      db.execute(
+        sql`
                 SELECT
                     c.id,
                     c.titulo,
@@ -67,8 +57,10 @@ export async function dashboard(
                 FROM cursos c
                 JOIN modulos m
                     ON m.curso_id = c.id
+                    AND m.ativo = TRUE
                 JOIN aulas a
                     ON a.modulo_id = m.id
+                    AND a.ativo = TRUE
                 LEFT JOIN progresso_aulas p
                     ON p.aula_id = a.id
                     AND p.usuario_id = ${uid}
@@ -79,32 +71,37 @@ export async function dashboard(
                     c.slug
                 ORDER BY c.id DESC
             `,
-        ),
+      ),
 
-        db.execute(
-            sql`
+      db.execute(
+        sql`
                 SELECT
                     a.id,
                     a.titulo,
-                    a.prazo
+                    a.tipo,
+                    a.prazo,
+                    cu.titulo AS curso
                 FROM atividades a
+                JOIN cursos cu
+                    ON cu.id = a.curso_id
+                    AND cu.ativo = TRUE
                 LEFT JOIN entregas_atividades e
                     ON e.atividade_id = a.id
                     AND e.usuario_id = ${uid}
                 WHERE a.ativo = TRUE
                   AND (
                       e.id IS NULL
-                      OR e.status <> 'concluida'
+                      OR e.status NOT IN ('entregue', 'concluida')
                   )
                 ORDER BY
                     a.prazo IS NULL,
                     a.prazo
                 LIMIT 10
             `,
-        ),
+      ),
 
-        db.execute(
-            sql`
+      db.execute(
+        sql`
                 SELECT
                     id,
                     titulo,
@@ -118,10 +115,10 @@ export async function dashboard(
                 ORDER BY data_evento
                 LIMIT 5
             `,
-        ),
+      ),
 
-        db.execute(
-            sql`
+      db.execute(
+        sql`
                 SELECT
                     id,
                     curso_id,
@@ -133,10 +130,10 @@ export async function dashboard(
                   AND ativo = TRUE
                 ORDER BY data_emissao DESC
             `,
-        ),
+      ),
 
-        db.execute(
-            sql`
+      db.execute(
+        sql`
                 SELECT
                     id,
                     titulo,
@@ -150,19 +147,19 @@ export async function dashboard(
                 ORDER BY data_criacao DESC
                 LIMIT 20
             `,
-        ),
+      ),
     ]);
 
-    return ok(res, {
-        usuario: (users as any[])[0] ?? null,
-        progresso: (progress as any[])[0] ?? {
-            progresso_geral: 0,
-            aulas_concluidas: 0,
-        },
-        cursos: courses,
-        atividadesPendentes: activities,
-        proximosEventos: events,
-        certificados: certificates,
-        notificacoesNaoLidas: notifications,
-    });
+  return ok(res, {
+    usuario: (users as unknown as any[])[0] ?? null,
+    progresso: (progress as unknown as any[])[0] ?? {
+      progresso_geral: 0,
+      aulas_concluidas: 0,
+    },
+    cursos: courses,
+    atividadesPendentes: activities,
+    proximosEventos: events,
+    certificados: certificates,
+    notificacoesNaoLidas: notifications,
+  });
 }

@@ -13,7 +13,7 @@ type ProfileContextValue = {
   profile: Profile;
   initials: string;
   firstName: string;
-  updateProfile: (next: Partial<Profile>) => void;
+  updateProfile: (next: Partial<Profile>) => Promise<void>;
 };
 
 const ProfileContext = createContext<ProfileContextValue | null>(null);
@@ -39,14 +39,13 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   );
 
   const updateProfile = useCallback(
-    (next: Partial<Profile>) => {
+    (next: Partial<Profile>) =>
       updateUser({
         ...(next.name !== undefined ? { name: next.name } : {}),
         ...(next.email !== undefined ? { email: next.email } : {}),
         ...(next.avatar !== undefined ? { avatarUrl: next.avatar } : {}),
         ...(next.turma !== undefined ? { turma: next.turma } : {}),
-      });
-    },
+      }),
     [updateUser],
   );
 

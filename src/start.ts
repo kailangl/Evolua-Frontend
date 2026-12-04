@@ -24,6 +24,9 @@ const csrfMiddleware = createCsrfMiddleware({
   filter: (ctx) => ctx.handlerType === "serverFn",
 });
 
+// A sessão fica no localStorage (só existe no navegador): as rotas são
+// renderizadas no cliente para que a proteção de rotas e o F5 funcionem.
 export const startInstance = createStart(() => ({
+  defaultSsr: false,
   requestMiddleware: [errorMiddleware, csrfMiddleware],
 }));

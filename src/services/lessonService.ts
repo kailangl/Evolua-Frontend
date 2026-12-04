@@ -1,17 +1,11 @@
 import { api } from "./api";
-import type { Id, Lesson, LessonInput, LessonVideoInput } from "@/types";
+import type { LessonInput, LessonVideoInput } from "@/types";
 
-/**
- * Aulas e vídeos.
- * As rotas de escrita (POST/PUT/DELETE) existem para o futuro painel do
- * professor/administrador cadastrar aulas e vídeos no banco MariaDB.
- */
+/** Escrita de aulas (somente administradores). */
 export const lessonService = {
-  getById: (id: Id | string) => api.get<Lesson>(`/aulas/${id}`),
-  create: (input: LessonInput) => api.post<Lesson>("/aulas", input),
-  update: (id: Id | string, input: Partial<LessonInput>) => api.put<Lesson>(`/aulas/${id}`, input),
-  remove: (id: Id | string) => api.delete<{ id: Id }>(`/aulas/${id}`),
-  /** Cadastra ou troca o vídeo da aula (video_url, thumbnail e duração). */
-  setVideo: (id: Id | string, input: LessonVideoInput) =>
-    api.post<Lesson>(`/aulas/${id}/video`, input),
+  create: (moduleId: number, input: LessonInput) =>
+    api.post<{ id: number }>(`/modulos/${moduleId}/aulas`, input),
+  update: (id: number, input: Partial<LessonInput>) => api.put(`/aulas/${id}`, input),
+  remove: (id: number) => api.delete(`/aulas/${id}`),
+  setVideo: (id: number, input: LessonVideoInput) => api.post(`/aulas/${id}/video`, input),
 };

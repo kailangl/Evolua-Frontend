@@ -1,27 +1,44 @@
 import { Link } from "@tanstack/react-router";
-import {
-  ArrowLeft,
-  ArrowRight,
-  CheckCircle2,
-  ClipboardCheck,
-  Clock,
-  Download,
-  ExternalLink,
-} from "lucide-react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, ArrowRight, CheckCircle2, Clock, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { ErrorState, LoadingState } from "@/components/QueryState";
 import { Panel, ProgressBar } from "@/components/ui-kit";
 import { VideoPlayer } from "@/components/VideoPlayer";
-import { courseLessons, findCourse } from "@/demo/courses";
+import { errorMessage } from "@/lib/format";
+import { NOTIFICATIONS_KEY } from "@/lib/notifications";
+import { queryKeys, useCourse } from "@/lib/queries";
+import { progressService } from "@/services/progressService";
 
-export function LessonPage({
-  courseSlug,
-  lessonId,
-}: {
-  courseSlug: string;
-  lessonId: string;
-}) {
-  const course = findCourse(courseSlug);
-  const lessons = course ? courseLessons(course) : [];
+export function LessonPage({ courseSlug, lessonId }: { courseSlug: string; lessonId: string }) {
+  const courseQuery = useCourse(courseSlug);
+  const queryClient = useQueryClient();
+
+  const completeMutation = useMutation({
+    mutationFn: (id: number) => progressService.complete(id),
+    onSuccess: async (result) => {
+      toast.success("Aula marcada como concluída.");
+      if (result.certificadoEmitido) {
+        toast.success("Parabéns! Você concluiu o curso e ganhou um certificado.");
+      }
+      // Cursos, dashboard, certificados e notificações dependem do progresso.
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.courses }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.dashboard }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.certificates }),
+        queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_KEY }),
+      ]);
+    },
+    onError: (error) => toast.error(errorMessage(error, "Não foi possível salvar o progresso.")),
+  });
+
+  if (courseQuery.isLoading) return <LoadingState label="Carregando aula..." />;
+  if (courseQuery.error && !(courseQuery.error as { status?: number }).status) {
+    return <ErrorState error={courseQuery.error} onRetry={() => void courseQuery.refetch()} />;
+  }
+
+  const course = courseQuery.data;
+  const lessons = (course?.modules ?? []).flatMap((m) => m.lessons);
   const index = lessons.findIndex((item) => String(item.id) === lessonId);
   const lesson = index >= 0 ? lessons[index] : undefined;
 
@@ -38,7 +55,9 @@ export function LessonPage({
 
   const previous = index > 0 ? lessons[index - 1] : undefined;
   const next = index < lessons.length - 1 ? lessons[index + 1] : undefined;
-  const moduleItem = (course.modules ?? []).find((item) => item.id === lesson.moduleId);
+  const moduleIndex = (course.modules ?? []).findIndex((item) => item.id === lesson.moduleId);
+  const moduleItem = moduleIndex >= 0 ? course.modules?.[moduleIndex] : undefined;
+  const done = lesson.status === "concluida";
 
   return (
     <div className="space-y-6">
@@ -52,7 +71,7 @@ export function LessonPage({
 
       <div className="space-y-2">
         <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-          {moduleItem ? `Módulo ${moduleItem.order}: ${moduleItem.title}` : course.title}
+          {moduleItem ? `Módulo ${moduleIndex + 1}: ${moduleItem.title}` : course.title}
         </p>
         <h1 className="text-2xl font-bold sm:text-3xl">{lesson.title}</h1>
         <p className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
@@ -62,6 +81,11 @@ export function LessonPage({
           <span>
             Aula {index + 1} de {lessons.length}
           </span>
+          {done ? (
+            <span className="inline-flex items-center gap-1.5 text-success">
+              <CheckCircle2 className="size-4" /> Concluída
+            </span>
+          ) : null}
         </p>
       </div>
 
@@ -79,57 +103,13 @@ export function LessonPage({
         <ProgressBar value={course.progress} />
       </Panel>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <Panel className="min-w-0 space-y-3">
-          <h2 className="text-base font-semibold">Conteúdo da aula</h2>
-          <p className="text-sm leading-relaxed text-muted-foreground">{lesson.description}</p>
-          <p className="text-sm leading-relaxed text-muted-foreground">{lesson.content}</p>
-        </Panel>
-
-        <div className="min-w-0 space-y-6">
-          <Panel className="space-y-3">
-            <h2 className="text-base font-semibold">Materiais complementares</h2>
-            <ul className="space-y-2">
-              {(lesson.materials ?? []).map((material) => (
-                <li key={material.label}>
-                  <button
-                    type="button"
-                    onClick={() => toast.success(`${material.label} — disponível em breve.`)}
-                    className="grid w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-xl border border-border px-3 py-2.5 text-left text-sm transition-colors hover:border-primary/40 hover:bg-muted"
-                  >
-                    {material.type === "pdf" ? (
-                      <Download className="size-4 shrink-0 text-primary-light" />
-                    ) : (
-                      <ExternalLink className="size-4 shrink-0 text-primary-light" />
-                    )}
-                    <span className="min-w-0 truncate">{material.label}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </Panel>
-
-          {lesson.activity ? (
-            <Panel className="space-y-3">
-              <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3">
-                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-purple/12 text-purple-light">
-                  <ClipboardCheck className="size-[18px]" strokeWidth={1.75} />
-                </span>
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold">{lesson.activity.title}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">{lesson.activity.description}</p>
-                </div>
-              </div>
-              <Link
-                to="/atividades"
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-surface-2 px-4 py-2.5 text-sm font-semibold transition-colors hover:border-primary/50 hover:bg-primary hover:text-primary-foreground"
-              >
-                Fazer atividade
-              </Link>
-            </Panel>
-          ) : null}
-        </div>
-      </div>
+      <Panel className="min-w-0 space-y-3">
+        <h2 className="text-base font-semibold">Conteúdo da aula</h2>
+        <p className="text-sm leading-relaxed text-muted-foreground">{lesson.description}</p>
+        <p className="whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
+          {lesson.content}
+        </p>
+      </Panel>
 
       <Panel className="flex flex-wrap items-center justify-between gap-3">
         {previous ? (
@@ -146,10 +126,16 @@ export function LessonPage({
 
         <button
           type="button"
-          onClick={() => toast.success("Aula marcada como concluída.")}
-          className="inline-flex items-center gap-2 rounded-xl bg-success/15 px-4 py-2.5 text-sm font-semibold text-success transition-colors hover:bg-success/25"
+          disabled={done || completeMutation.isPending}
+          onClick={() => completeMutation.mutate(lesson.id)}
+          className="inline-flex items-center gap-2 rounded-xl bg-success/15 px-4 py-2.5 text-sm font-semibold text-success transition-colors hover:bg-success/25 disabled:cursor-default disabled:opacity-70"
         >
-          <CheckCircle2 className="size-4" /> Marcar como concluída
+          {completeMutation.isPending ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : (
+            <CheckCircle2 className="size-4" />
+          )}
+          {done ? "Aula concluída" : "Marcar como concluída"}
         </button>
 
         {next ? (

@@ -1,8 +1,10 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Camera, CheckCircle, Lock, Mail, Pencil, ShieldCheck, User, X } from "lucide-react";
 import { toast } from "sonner";
 import { Panel, SectionTitle } from "@/components/ui-kit";
 import { useProfile } from "@/lib/profile";
+import { errorMessage, formatDate } from "@/lib/format";
+import { authService } from "@/services/authService";
 
 const fieldClass =
   "w-full rounded-xl border border-input bg-surface-2/60 px-3 py-2.5 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-primary/60";
@@ -13,7 +15,9 @@ export function ProfilePage() {
   const [name, setName] = useState(profile.name);
   const [email, setEmail] = useState(profile.email);
   const [errors, setErrors] = useState<{ name?: string; email?: string }>({});
-  const fileRef = useRef<HTMLInputElement>(null);
+  const [saving, setSaving] = useState(false);
+  const [avatarUrl, setAvatarUrl] = useState("");
+  const [avatarSaving, setAvatarSaving] = useState(false);
 
   const startEdit = () => {
     setName(profile.name);
@@ -27,31 +31,39 @@ export function ProfilePage() {
     setErrors({});
   };
 
-  const save = () => {
+  const save = async () => {
     const next: { name?: string; email?: string } = {};
     if (name.trim().length < 3) next.name = "Informe um nome com pelo menos 3 caracteres.";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) next.email = "Informe um e-mail válido.";
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
-    updateProfile({ name: name.trim(), email: email.trim() });
-    setEditing(false);
-    toast.success("Perfil atualizado com sucesso.");
+    setSaving(true);
+    try {
+      await updateProfile({ name: name.trim(), email: email.trim() });
+      setEditing(false);
+      toast.success("Perfil atualizado com sucesso.");
+    } catch (err) {
+      toast.error(errorMessage(err, "Não foi possível atualizar o perfil."));
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const pickAvatar = (file?: File | null) => {
-    if (!file) return;
-
-    const maxSize = 2 * 1024 * 1024;
-
-    if (file.size > maxSize) {
-        toast.error("A imagem deve ter no máximo 2 MB.");
-        return;
+  const saveAvatar = async (url: string | null) => {
+    if (url !== null && !url.toLowerCase().startsWith("https://")) {
+      toast.error("Informe um link de imagem iniciado por https://");
+      return;
     }
-
-    if (!file.type.startsWith("image/")) {
-        toast.error("Selecione uma imagem válida.");
-        return;
+    setAvatarSaving(true);
+    try {
+      await updateProfile({ avatar: url });
+      setAvatarUrl("");
+      toast.success(url ? "Foto atualizada." : "Foto removida.");
+    } catch (err) {
+      toast.error(errorMessage(err, "Não foi possível atualizar a foto."));
+    } finally {
+      setAvatarSaving(false);
     }
   };
 
@@ -83,8 +95,10 @@ export function ProfilePage() {
               <Mail className="size-4 shrink-0" strokeWidth={1.75} />
               <span className="truncate">{profile.email}</span>
             </p>
-            {profile.turma ? (
-              <p className="text-xs text-muted-foreground">Turma: {profile.turma}</p>
+            {profile.joinedAt ? (
+              <p className="text-xs text-muted-foreground">
+                Membro desde {formatDate(profile.joinedAt)}
+              </p>
             ) : null}
             <span className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-success/12 px-3 py-1 text-xs font-medium text-success">
               <CheckCircle className="size-3.5" /> Conta ativa
@@ -104,7 +118,10 @@ export function ProfilePage() {
 
       <section className="grid gap-6 xl:grid-cols-2">
         <div>
-          <SectionTitle title="Informações pessoais" subtitle="Nome e e-mail usados na plataforma" />
+          <SectionTitle
+            title="Informações pessoais"
+            subtitle="Nome e e-mail usados na plataforma"
+          />
           <Panel className="space-y-4">
             <div className="space-y-1.5">
               <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -155,10 +172,12 @@ export function ProfilePage() {
               <div className="flex flex-wrap gap-2 pt-1">
                 <button
                   type="button"
-                  onClick={save}
+                  disabled={saving}
+                  onClick={() => void save()}
                   className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-light"
                 >
-                  <CheckCircle className="size-4" strokeWidth={1.75} /> Salvar alterações
+                  <CheckCircle className="size-4" strokeWidth={1.75} />{" "}
+                  {saving ? "Salvando..." : "Salvar alterações"}
                 </button>
                 <button
                   type="button"
@@ -174,7 +193,10 @@ export function ProfilePage() {
 
         <div className="space-y-6">
           <div>
-            <SectionTitle title="Foto de perfil" subtitle="Use uma imagem quadrada para melhor resultado" />
+            <SectionTitle
+              title="Foto de perfil"
+              subtitle="Cole o link (https) de uma imagem quadrada"
+            />
             <Panel className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4">
               {profile.avatar ? (
                 <img
@@ -189,27 +211,27 @@ export function ProfilePage() {
               )}
               <div className="min-w-0 space-y-2">
                 <input
-                  ref={fileRef}
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(e) => pickAvatar(e.target.files?.[0])}
+                  className={fieldClass}
+                  type="url"
+                  inputMode="url"
+                  placeholder="https://exemplo.com/minha-foto.jpg"
+                  value={avatarUrl}
+                  onChange={(e) => setAvatarUrl(e.target.value)}
                 />
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={() => fileRef.current?.click()}
+                    disabled={avatarSaving || !avatarUrl.trim()}
+                    onClick={() => void saveAvatar(avatarUrl.trim())}
                     className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2 text-xs font-semibold transition-colors hover:border-primary/50 hover:text-primary-light"
                   >
-                    <Camera className="size-3.5" strokeWidth={1.75} /> Alterar foto
+                    <Camera className="size-3.5" strokeWidth={1.75} /> Salvar foto
                   </button>
                   {profile.avatar ? (
                     <button
                       type="button"
-                      onClick={() => {
-                        updateProfile({ avatar: null });
-                        toast.success("Foto removida.");
-                      }}
+                      disabled={avatarSaving}
+                      onClick={() => void saveAvatar(null)}
                       className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2 text-xs font-semibold text-muted-foreground transition-colors hover:text-destructive"
                     >
                       Remover
@@ -217,7 +239,7 @@ export function ProfilePage() {
                   ) : null}
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  PNG ou JPG, até 2 MB.
+                  O envio de arquivos ainda não está disponível; use um link público da imagem.
                 </p>
               </div>
             </Panel>
@@ -238,8 +260,9 @@ function PasswordForm() {
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
-  const submit = () => {
+  const submit = async () => {
     if (!current || !next || !confirm) {
       setError("Preencha todos os campos.");
       return;
@@ -253,10 +276,18 @@ function PasswordForm() {
       return;
     }
     setError(null);
-    setCurrent("");
-    setNext("");
-    setConfirm("");
-    toast.success("Senha atualizada com sucesso.");
+    setSaving(true);
+    try {
+      await authService.changePassword(current, next);
+      setCurrent("");
+      setNext("");
+      setConfirm("");
+      toast.success("Senha atualizada com sucesso.");
+    } catch (err) {
+      setError(errorMessage(err, "Não foi possível alterar a senha."));
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -289,10 +320,12 @@ function PasswordForm() {
       {error ? <p className="text-xs text-destructive">{error}</p> : null}
       <button
         type="button"
-        onClick={submit}
+        disabled={saving}
+        onClick={() => void submit()}
         className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface-2 px-4 py-2.5 text-sm font-semibold transition-colors hover:border-primary/50 hover:text-primary-light"
       >
-        <Lock className="size-4" strokeWidth={1.75} /> Atualizar senha
+        <Lock className="size-4" strokeWidth={1.75} />{" "}
+        {saving ? "Atualizando..." : "Atualizar senha"}
       </button>
     </Panel>
   );

@@ -10,6 +10,6 @@ export const pool = mysql.createPool({
   database: env.DB_NAME,
   waitForConnections: true,
   connectionLimit: 10,
-  charset: "utf8mb4"
+  charset: "utf8mb4",
 });
 export const db = drizzle(pool);

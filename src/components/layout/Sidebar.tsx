@@ -7,40 +7,38 @@ import { navItems } from "./nav-items";
 import { useTheme } from "@/lib/theme";
 import { useNotifications } from "@/lib/notifications";
 import { useSidebarState } from "@/hooks/useSidebarState";
+import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
 
-function SidebarBody({
-    collapsed,
-    onNavigate,
-}: {
-    collapsed: boolean;
-    onNavigate?: () => void;
-}) {
-    const pathname = useRouterState({
-        select: (s) => s.location.pathname,
-    });
+function SidebarBody({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
+  const pathname = useRouterState({
+    select: (s) => s.location.pathname,
+  });
 
-    const { theme, toggleTheme } = useTheme();
-    const { unreadCount } = useNotifications();
-    const { logout } = useAuth();
-    const navigate = useNavigate();
+  const { theme, toggleTheme } = useTheme();
+  const { unreadCount } = useNotifications();
+  const { logout, user } = useAuth();
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const items = navItems.filter((item) => !item.adminOnly || user?.role === "admin");
 
-    const handleLogout = async () => {
-        try {
-            await logout();
+  const handleLogout = async () => {
+    try {
+      await logout();
+      queryClient.clear();
 
-            toast.success("Sessão encerrada.");
+      toast.success("Sessão encerrada.");
 
-            await navigate({
-                to: "/login",
-                replace: true,
-            });
-        } catch (error) {
-            console.error("Erro ao sair da conta:", error);
+      await navigate({
+        to: "/login",
+        replace: true,
+      });
+    } catch (error) {
+      console.error("Erro ao sair da conta:", error);
 
-            toast.error("Não foi possível encerrar a sessão.");
-        }
-    };
+      toast.error("Não foi possível encerrar a sessão.");
+    }
+  };
 
   return (
     <div className="flex h-full flex-col gap-6 overflow-y-auto overflow-x-hidden py-5">
@@ -54,7 +52,7 @@ function SidebarBody({
             Menu
           </p>
         )}
-        {navItems.map((item) => {
+        {items.map((item) => {
           const active = pathname === item.to;
           const showBadge = item.to === "/notificacoes" && unreadCount > 0;
           return (
@@ -96,7 +94,9 @@ function SidebarBody({
         })}
       </nav>
 
-      <div className={cn("space-y-1 border-t border-sidebar-border pt-4", collapsed ? "px-2" : "px-3")}>
+      <div
+        className={cn("space-y-1 border-t border-sidebar-border pt-4", collapsed ? "px-2" : "px-3")}
+      >
         <button
           type="button"
           onClick={toggleTheme}
@@ -110,26 +110,21 @@ function SidebarBody({
             <Sun className="size-[18px] shrink-0" strokeWidth={1.75} />
           ) : (
             <Moon className="size-[18px] shrink-0" strokeWidth={1.75} />
-          )}n
+          )}
           {collapsed ? null : <span>{theme === "dark" ? "Tema claro" : "Tema escuro"}</span>}
         </button>
         <button
-            type="button"
-            onClick={handleLogout}
-            title="Sair da conta"
-            className={cn(
-                "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive",
-                collapsed && "justify-center px-0",
-            )}
+          type="button"
+          onClick={handleLogout}
+          title="Sair da conta"
+          className={cn(
+            "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive",
+            collapsed && "justify-center px-0",
+          )}
         >
-            <LogOut
-                className="size-[18px] shrink-0"
-                strokeWidth={1.75}
-            />
+          <LogOut className="size-[18px] shrink-0" strokeWidth={1.75} />
 
-            {collapsed ? null : (
-                <span>Sair da conta</span>
-            )}
+          {collapsed ? null : <span>Sair da conta</span>}
         </button>
       </div>
     </div>

@@ -34,7 +34,14 @@ export default tseslint.config(
       ],
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
       "@typescript-eslint/no-unused-vars": "off",
+      // Permite `declare global { namespace Express { ... } }` (tipagem do req.user).
+      "@typescript-eslint/no-namespace": ["error", { allowDeclarations: true }],
     },
+  },
+  {
+    // Linhas de SQL cru (mysql2) chegam sem tipo; aviso em vez de erro.
+    files: ["backend/**/*.ts"],
+    rules: { "@typescript-eslint/no-explicit-any": "warn" },
   },
   eslintPluginPrettier,
 );

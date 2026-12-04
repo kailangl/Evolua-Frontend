@@ -1,4 +1,4 @@
-import {Link } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { Bell, Eye, Globe, Lock, LogOut, Mail, Moon, Shield, Sun, User } from "lucide-react";
 import { toast } from "sonner";
@@ -7,7 +7,6 @@ import { useTheme } from "@/lib/theme";
 import { useAuth } from "@/lib/auth";
 import { useNavigate } from "@tanstack/react-router";
 import { useProfile } from "@/lib/profile";
-
 
 function Row({
   icon: Icon,
@@ -88,7 +87,11 @@ export function SettingsPage() {
               Editar
             </Link>
           </Row>
-          <Row icon={Lock} title="Alterar senha" description="Atualize sua senha de acesso na página de perfil.">
+          <Row
+            icon={Lock}
+            title="Alterar senha"
+            description="Atualize sua senha de acesso na página de perfil."
+          >
             <Link
               to="/perfil"
               className="mt-3 inline-flex rounded-xl border border-border px-4 py-2 text-xs font-semibold transition-colors hover:border-primary/50 hover:text-primary-light sm:mt-0"
@@ -134,16 +137,32 @@ export function SettingsPage() {
       <section>
         <SectionTitle title="Notificações" />
         <Panel className="divide-y divide-border p-0">
-          <Row icon={Bell} title="Notificações de atividades" description="Avisos de atividades pendentes e correções.">
+          <Row
+            icon={Bell}
+            title="Notificações de atividades"
+            description="Avisos de atividades pendentes e correções."
+          >
             <Toggle label="Notificações de atividades" />
           </Row>
-          <Row icon={Bell} title="Notificações de cursos" description="Novas aulas e conteúdos publicados.">
+          <Row
+            icon={Bell}
+            title="Notificações de cursos"
+            description="Novas aulas e conteúdos publicados."
+          >
             <Toggle label="Notificações de cursos" />
           </Row>
-          <Row icon={Bell} title="Notificações de eventos" description="Lembretes das oficinas presenciais e online.">
+          <Row
+            icon={Bell}
+            title="Notificações de eventos"
+            description="Lembretes das oficinas presenciais e online."
+          >
             <Toggle label="Notificações de eventos" />
           </Row>
-          <Row icon={Bell} title="Notificações de certificados" description="Aviso quando um certificado for liberado.">
+          <Row
+            icon={Bell}
+            title="Notificações de certificados"
+            description="Aviso quando um certificado for liberado."
+          >
             <Toggle defaultOn={false} label="Notificações de certificados" />
           </Row>
         </Panel>
@@ -152,10 +171,18 @@ export function SettingsPage() {
       <section>
         <SectionTitle title="Privacidade" />
         <Panel className="divide-y divide-border p-0">
-          <Row icon={Eye} title="Perfil visível para a turma" description="Outros alunos podem ver seu nome e progresso.">
+          <Row
+            icon={Eye}
+            title="Perfil visível para a turma"
+            description="Outros alunos podem ver seu nome e progresso."
+          >
             <Toggle defaultOn={false} label="Perfil visível para a turma" />
           </Row>
-          <Row icon={Shield} title="Compartilhar dados de uso" description="Ajuda a melhorar os conteúdos da plataforma.">
+          <Row
+            icon={Shield}
+            title="Compartilhar dados de uso"
+            description="Ajuda a melhorar os conteúdos da plataforma."
+          >
             <Toggle label="Compartilhar dados de uso" />
           </Row>
           <Row icon={Globe} title="Idioma" description="Português (Brasil)">
@@ -173,7 +200,11 @@ export function SettingsPage() {
       <section>
         <SectionTitle title="Sessão" />
         <Panel className="p-0">
-          <Row icon={LogOut} title="Sair da conta" description="Encerrar a sessão neste dispositivo.">
+          <Row
+            icon={LogOut}
+            title="Sair da conta"
+            description="Encerrar a sessão neste dispositivo."
+          >
             <button
               type="button"
               onClick={async () => {
